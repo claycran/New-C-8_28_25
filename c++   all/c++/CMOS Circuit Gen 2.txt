@@ -1,0 +1,118 @@
+#include <iostream>
+#include <iomanip>
+#include <string>
+#include <map>
+#include <fstream>
+
+using namespace std;
+
+// Raw area function with two arguments
+double transistor_area_raw(int gate_length, double width_factor) {
+    return gate_length * width_factor;
+}
+
+// Wrapper that matches double(int)
+double transistor_area(int gate_length) {
+    return transistor_area_raw(gate_length, 1.0);
+}
+
+double inverter_area(int gate_length) {
+    return 2 * transistor_area(gate_length);
+}
+
+double nand_area(int gate_length) {
+    return 4 * transistor_area(gate_length);
+}
+
+double nor_area(int gate_length) {
+    return 4 * transistor_area(gate_length);
+}
+
+double one_n_selector_area(int gate_length) {
+    int n = 4;
+    return 4 * n * transistor_area(gate_length);
+}
+
+double latch_area(int gate_length) {
+    return 6 * transistor_area(gate_length);
+}
+
+void print_header() {
+    cout << left << setw(25) << "Component"
+         << right << setw(12) << "GL-d (nm)"
+         << setw(14) << "Base GL (nm)"
+         << setw(12) << "GL+d (nm)" << endl;
+    cout << string(63, '-') << endl;
+}
+
+int main() {
+    int base_gate_length, delta;
+
+    cout << "Enter base gate length (5–50 nm): ";
+    cin >> base_gate_length;
+    if (base_gate_length < 5 || base_gate_length > 50) {
+        cout << "Gate length must be between 5 nm and 50 nm.\n";
+        return 1;
+    }
+
+    cout << "Enter delta (1–5 nm): ";
+    cin >> delta;
+    if (delta < 1 || delta > 5) {
+        cout << "Delta must be between 1 nm and 5 nm.\n";
+        return 1;
+    }
+
+    int gl_minus = base_gate_length - delta;
+    int gl_base = base_gate_length;
+    int gl_plus = base_gate_length + delta;
+
+    if (gl_minus < 5 || gl_plus > 50) {
+        cout << "Resulting gate length out of range (5–50 nm).\n";
+        return 1;
+    }
+
+    // Use uniform function signature double(int)
+    map<string, double(*)(int)> components;
+    components["NMOS"] = transistor_area;
+    components["PMOS"] = transistor_area;
+    components["Inverter"] = inverter_area;
+    components["NAND Gate"] = nand_area;
+    components["NOR Gate"] = nor_area;
+    components["1-of-n Selector"] = one_n_selector_area;
+    components["Latch"] = latch_area;
+
+    // Print table header
+    print_header();
+
+    // Create CSV file
+    ofstream outfile("cmos_area_results.csv");
+    outfile << "Component,GL-d (nm),Base GL (nm),GL+d (nm)" << endl;
+
+    for (const auto& item : components) {
+        string name = item.first;
+        auto fn = item.second;
+
+        double area_minus = fn(gl_minus);
+        double area_base = fn(gl_base);
+        double area_plus = fn(gl_plus);
+
+        // Console output
+        cout << left << setw(25) << name
+             << right << setw(12) << fixed << setprecision(2) << area_minus
+             << setw(14) << area_base
+             << setw(12) << area_plus << endl;
+
+        // CSV output
+        outfile << name << ","
+                << fixed << setprecision(2)
+                << area_minus << ","
+                << area_base << ","
+                << area_plus << endl;
+    }
+
+    outfile.close();
+    cout << "\nResults written to 'cmos_area_results.csv'" << endl;
+
+    return 0;
+}
+
